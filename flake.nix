@@ -65,8 +65,9 @@
 
       build = pkgs:
         let sp = pkgs.pkgsStatic; in
-        #   selinux: off, as nixpkgs' own default (`selinuxSupport ? false`);
-        #     chcon/runcon are still built and fail with "Not supported".
+        #   selinux: on for Linux, though nixpkgs defaults it off
+        #     (`selinuxSupport ? false`): chcon/runcon/-Z otherwise only say
+        #     "Not supported". libselinux links static (lsof and iproute2 too).
         #   acl/attr: off on darwin (nixpkgs acl/attr are Linux-only) but
         #     configure still auto-detects native ACL/xattr from libSystem.
         #   gmp: factor/expr fall back to gnulib's mini-gmp (also dodges a
@@ -79,7 +80,7 @@
           minimal = false;
           aclSupport = pkgs.stdenv.hostPlatform.isLinux;
           attrSupport = pkgs.stdenv.hostPlatform.isLinux;
-          selinuxSupport = false;
+          selinuxSupport = pkgs.stdenv.hostPlatform.isLinux;
           gmpSupport = false;
           withOpenssl = false;
           singleBinary = "symlinks";
@@ -97,7 +98,12 @@
           configureFlags = (old.configureFlags or [ ]) ++ [
             "utils_cv_stdbuf_supported=no"
             "gl_cv_have_weak=no"
-          ];
+          ] ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux
+            # configure links a bare -lselinux; the static archive also needs
+            # the pcre2 that its pkg-config file lists as private.
+            "LIBS=-lpcre2-8";
+          buildInputs = (old.buildInputs or [ ])
+            ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux sp.pcre2;
           postInstall = (old.postInstall or "") + ''
             rm -f $out/share/man/man1/stdbuf.1*
           '';

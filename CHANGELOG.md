@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- SELinux on Linux: `chcon`, `runcon` and `-Z` work instead of reporting "Not supported".
+
 ### Fixed
 
 - The `stdbuf` man page was embedded, and `--unpin-program=stdbuf` was
